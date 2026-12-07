@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TraitCard 6-Axis Score &amp; Duo Match Inspector</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #111; background: #faf8f3; line-height: 1.5; }
+    h1 { font-size: 1.5rem; margin-bottom: .35rem; }
+    .card { background: #fff; border: 1px solid #dcd6ca; border-radius: 10px; padding: 1.1rem; margin: 1rem 0; }
+    label { display: block; font-size: .85rem; font-weight: 600; margin-top: .5rem; }
+    input[type=range] { width: 100%; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    pre { background: #f2efe8; padding: .85rem; border-radius: 8px; overflow-x: auto; font-size: .88rem; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>TraitCard 6-Axis Score &amp; Duo Match Inspector</h1>
+  <p>Standalone client-side calculator demonstrating the deterministic Euclidean distance and pairwise gap math used by <a href="https://traitcard.com/">TraitCard</a>.</p>
+  <div class="grid">
+    <div class="card">
+      <h2>Profile A</h2>
+      <div id="slidersA"></div>
+    </div>
+    <div class="card">
+      <h2>Profile B (Comparison)</h2>
+      <div id="slidersB"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Computed Match &amp; Closest Archetype</h2>
+    <pre id="out"></pre>
+  </div>
+  <script>
+    const AXES = ["Directness", "Expressiveness", "Pace", "Structure", "Diplomacy", "Reflectiveness"];
+    const PRESETS = [
+      { id: "clear-navigator", name: "Clear Navigator", profile: [84, 42, 46, 86, 52, 76] },
+      { id: "spark-catalyst", name: "Spark Catalyst", profile: [76, 88, 86, 36, 48, 28] },
+      { id: "bridge-weaver", name: "Bridge Weaver", profile: [44, 78, 52, 54, 88, 72] },
+      { id: "candid-architect", name: "Candid Architect", profile: [92, 26, 62, 78, 22, 56] },
+      { id: "quiet-synthesizer", name: "Quiet Synthesizer", profile: [48, 34, 24, 68, 66, 92] }
+    ];
+    const stateA = [72, 48, 44, 80, 56, 70];
+    const stateB = [46, 80, 62, 50, 84, 68];
+
+    function buildSliders(containerId, vec) {
+      const box = document.getElementById(containerId);
+      AXES.forEach((name, idx) => {
+        const lbl = document.createElement("label");
+        const span = document.createElement("span");
+        span.textContent = `${name}: ${vec[idx]}`;
+        const inp = document.createElement("input");
+        inp.type = "range"; inp.min = "0"; inp.max = "100"; inp.value = String(vec[idx]);
+        inp.addEventListener("input", () => {
+          vec[idx] = Number(inp.value);
+          span.textContent = `${name}: ${vec[idx]}`;
+          recalc();
+        });
+        lbl.appendChild(span);
+        box.appendChild(lbl);
+        box.appendChild(inp);
+      });
+    }
+
+    function nearestArchetype(vec) {
+      const maxDist = 100 * Math.sqrt(vec.length);
+      return PRESETS.map((p) => {
+        const dist = Math.sqrt(vec.reduce((s, v, i) => s + (v - p.profile[i]) ** 2, 0));
+        const matchPct = Math.max(0, Math.min(100, Math.round(100 * (1 - dist / maxDist))));
+        return { name: p.name, distance: Number(dist.toFixed(2)), matchPct };
+      }).sort((a, b) => a.distance - b.distance)[0];
+    }
+
+    function recalc() {
+      const diffs = AXES.map((axis, i) => ({ axis, diff: Math.abs(stateA[i] - stateB[i]) }));
+      const avgDiff = diffs.reduce((s, d) => s + d.diff, 0) / diffs.length;
+      const duoMatch = Math.max(0, Math.min(100, Math.round(100 - avgDiff)));
+      const sorted = [...diffs].sort((x, y) => x.diff - y.diff);
+      const archA = nearestArchetype(stateA);
+      const archB = nearestArchetype(stateB);
+      document.getElementById("out").textContent = JSON.stringify({
+        profileA_closest: archA,
+        profileB_closest: archB,
+        duoMatchPct: duoMatch,
+        closestAxis: sorted[0],
+        widestGapAxis: sorted[sorted.length - 1]
+      }, null, 2);
+    }
+
+    buildSliders("slidersA", stateA);
+    buildSliders("slidersB", stateB);
+    recalc();
+  </script>
+</body>
+</html>
